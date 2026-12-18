@@ -1,0 +1,13 @@
+# Veri seti ve üretilen çıktılar (büyük dosyalar depoya girmesin)
+data/
+outputs/
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Editör
+.vscode/
+.idea/
