@@ -11,6 +11,11 @@ Neden HSV renk uzayı?
   HSV'de ise renk tonu (Hue), doygunluk (Saturation) ve parlaklık (Value)
   ayrı kanallardadır. Böylece "yeşil mi, kahverengi mi?" sorusunu ışıktan
   büyük ölçüde bağımsız olarak sadece H kanalına bakarak cevaplayabiliriz.
+  Hastalık maskesi bu yüzden HSV ile bulunur.
+
+Yaprak maskesi için ise Lab renk uzayı kullanılır: arka planı ve gölgeleri
+yapraktan ayırmakta HSV'nin doygunluk kanalından daha başarılıdır
+(bkz. _leaf_channel).
 """
 import cv2
 import numpy as np
@@ -49,24 +54,50 @@ def _fill_holes(mask: np.ndarray) -> np.ndarray:
     return cv2.bitwise_or(mask, holes)
 
 
+def _leaf_channel(image: np.ndarray, border: int = 8) -> np.ndarray:
+    """
+    Her pikselin arka plan renginden ne kadar farklı olduğunu gösteren tek kanallı görüntü üretir.
+    Yaprak parlak, arka plan ve gölge koyu görünür.
+
+    Lab renk uzayında L* parlaklığı, a* (yeşil-kırmızı) ve b* (mavi-sarı) ise
+    rengi taşır. Gölge, arka planın sadece daha karanlık halidir: L* düşer ama
+    a*, b* pek değişmez. Bu yüzden uzaklığı yalnızca (a*, b*) düzleminde
+    ölçüyoruz; gölgeler arka planla birlikte elenir.
+
+    Arka plan rengi her görüntü için ayrı tahmin edilir: görüntünün kenarındaki
+    `border` piksel genişliğindeki şeridin medyanı. PlantVillage'da yaprak
+    genellikle ortadadır, kenarlar çoğunlukla arka plandır; medyan, kenara
+    değen yaprak parçalarından az etkilenir. Sabit bir renk yönü kullanmak
+    (ör. "sarı/yeşil olan yapraktır") bej arka planlı fotoğraflarda kahverengi
+    lekeleri arka plan sanıyordu.
+    """
+    lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB).astype(np.float32)
+    edge = np.concatenate([
+        lab[:border].reshape(-1, 3), lab[-border:].reshape(-1, 3),
+        lab[:, :border].reshape(-1, 3), lab[:, -border:].reshape(-1, 3),
+    ])
+    _, bg_a, bg_b = np.median(edge, axis=0)
+    distance = np.hypot(lab[:, :, 1] - bg_a, lab[:, :, 2] - bg_b)
+    # Uzaklıklar çoğunlukla 0-60 arasında; Otsu için 0-255 aralığına yayıyoruz
+    return np.clip(distance * 4, 0, 255).astype(np.uint8)
+
+
 def segment_leaf(image: np.ndarray) -> np.ndarray:
     """
     Yaprağı arka plandan ayırır. 0/255 değerli ikili maske döndürür.
 
     Adımlar:
-      1. S (doygunluk) kanalını al: Arka plan gri/beyaz olduğu için doygunluğu
-         düşük; yaprak (yeşil, sarı ya da kahverengi fark etmez) renkli olduğu
-         için doygunluğu yüksek.
+      1. Lab uzayında her pikselin arka plan rengine uzaklığını hesapla
+         (bkz. _leaf_channel): yaprak parlak, arka plan ve gölge koyu görünür.
       2. Otsu eşikleme: Histogramı iki gruba en iyi ayıran eşik değerini
          otomatik bulur; elle eşik seçmemize gerek kalmaz.
       3. Morfolojik kapama (closing): Yaprak içindeki küçük boşlukları kapatır.
          Morfolojik açma (opening): Arka plandaki küçük gürültü noktalarını siler.
       4. En büyük bağlı bölgeyi seç ve içindeki delikleri doldur.
     """
-    hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
-    saturation = cv2.GaussianBlur(hsv[:, :, 1], (5, 5), 0)
+    channel = cv2.GaussianBlur(_leaf_channel(image), (5, 5), 0)
 
-    _, mask = cv2.threshold(saturation, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    _, mask = cv2.threshold(channel, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
 
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, _kernel(), iterations=2)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, _kernel(), iterations=1)

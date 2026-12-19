@@ -25,9 +25,12 @@ DENOISE_KERNEL = 5           # Median / Gaussian filtre çekirdek boyutu (tek sa
 # OpenCV'de HSV aralıkları: H 0-179, S 0-255, V 0-255
 # Sağlıklı yaprak dokusu yeşil tonlardadır. Bu aralığın dışında kalan
 # (sarı, kahverengi, siyah) yaprak pikselleri "hastalıklı" kabul edilir.
-HEALTHY_HUE_RANGE = (35, 90)     # Yeşil ton aralığı
-HEALTHY_MIN_SATURATION = 40      # Bundan soluk pikseller sağlıklı yeşil sayılmaz
-DARK_SPOT_MAX_VALUE = 60         # Bundan karanlık pikseller (siyah lekeler) hastalıklı
+# Değerler PlantVillage domates görüntülerinde denenerek seçildi: daha sıkı
+# eşikler (ör. S >= 40, V > 60) sağlıklı yaprağın soluk yeşil damarlarını ve
+# gölgede kalan koyu yeşil kısımlarını yanlışlıkla leke sayıyordu.
+HEALTHY_HUE_RANGE = (33, 90)     # Yeşil ton aralığı
+HEALTHY_MIN_SATURATION = 20      # Bundan soluk pikseller sağlıklı yeşil sayılmaz
+DARK_SPOT_MAX_VALUE = 35         # Bundan karanlık pikseller (siyah lekeler) hastalıklı
 
 MORPH_KERNEL_SIZE = 5            # Morfolojik işlemlerde kullanılan çekirdek boyutu
 MIN_SPOT_AREA = 15               # Bundan küçük lekeler gürültü kabul edilip silinir

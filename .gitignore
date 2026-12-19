@@ -2,6 +2,9 @@
 data/
 outputs/
 
+# Kişisel çalışma notları
+CALISMA_NOTLARI.md
+
 # Python
 __pycache__/
 *.pyc
