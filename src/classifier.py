@@ -18,13 +18,50 @@ Sınıflandırma modülü.
     ağacın ortalaması bunu azaltır. Ölçeklemeye ihtiyaç duymaz ve hangi
     özniteliğin ne kadar işe yaradığını (önem derecesi) verebilir.
 """
+from pathlib import Path
+
+import joblib
+import numpy as np
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
 import config
+
+
+FEATURES_PATH = config.OUTPUT_DIR / "features.npz"
+MODELS_DIR = config.OUTPUT_DIR / "models"
+
+
+def split_dataset(X: np.ndarray, y: np.ndarray):
+    """
+    Veriyi eğitim ve test kümelerine ayırır (X_train, X_test, y_train, y_test).
+
+    Katmanlı (stratified) bölme: her sınıfın oranı iki kümede de aynı kalır.
+    Sabit seed sayesinde eğitimde (2. gün) ve değerlendirmede (3. gün) birebir
+    aynı test kümesi oluşur; değerlendirme hiç görülmemiş verilerle yapılır.
+    """
+    return train_test_split(X, y, test_size=config.TEST_SIZE, stratify=y,
+                            random_state=config.RANDOM_SEED)
+
+
+def load_features():
+    """train_day2.py'nin kaydettiği öznitelikleri okur: X, y, öznitelik adları, dosya yolları."""
+    if not FEATURES_PATH.exists():
+        raise FileNotFoundError(f"{FEATURES_PATH} yok. Önce 'python train_day2.py' çalıştırın.")
+    data = np.load(FEATURES_PATH, allow_pickle=False)
+    return data["X"], data["y"], list(data["names"]), data["paths"]
+
+
+def load_model(name: str) -> tuple:
+    """Kaydedilmiş modeli ve eğitimde kullanılan öznitelik adlarını döndürür."""
+    path = Path(MODELS_DIR) / f"{name}.joblib"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} yok. Önce 'python train_day2.py' çalıştırın.")
+    saved = joblib.load(path)
+    return saved["model"], saved["feature_names"]
 
 
 def build_svm() -> GridSearchCV:

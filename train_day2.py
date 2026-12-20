@@ -20,24 +20,19 @@ import time
 import joblib
 import numpy as np
 from sklearn.metrics import accuracy_score
-from sklearn.model_selection import train_test_split
 
-import config
-from src.classifier import build_random_forest, build_svm
+from src.classifier import (FEATURES_PATH, MODELS_DIR, build_random_forest, build_svm,
+                            load_features, split_dataset)
 from src.data_loader import dataset_summary, list_image_paths, load_image
 from src.features import extract_features, feature_group
 from src.preprocessing import preprocess
-
-FEATURES_PATH = config.OUTPUT_DIR / "features.npz"
-MODELS_DIR = config.OUTPUT_DIR / "models"
 
 
 def build_dataset(force: bool = False) -> tuple[np.ndarray, np.ndarray, list[str], np.ndarray]:
     """Öznitelik matrisini (X), etiketleri (y), öznitelik adlarını ve dosya yollarını döndürür."""
     if FEATURES_PATH.exists() and not force:
-        data = np.load(FEATURES_PATH, allow_pickle=False)
         print(f"Öznitelikler önbellekten okundu: {FEATURES_PATH.name}")
-        return data["X"], data["y"], list(data["names"]), data["paths"]
+        return load_features()
 
     items = list_image_paths()
     print("Veri seti (sınıf: kullanılan görüntü sayısı):")
@@ -71,8 +66,7 @@ def main() -> None:
     print(f"\nÖznitelik matrisi: {X.shape[0]} görüntü × {X.shape[1]} öznitelik "
           f"({', '.join(f'{g}: {groups.count(g)}' for g in dict.fromkeys(groups))})")
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, stratify=y, random_state=config.RANDOM_SEED)
+    X_train, X_test, y_train, y_test = split_dataset(X, y)
     print(f"Eğitim: {len(y_train)}  Test: {len(y_test)}\n")
 
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
